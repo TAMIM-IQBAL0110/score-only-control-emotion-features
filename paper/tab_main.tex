@@ -1,0 +1,15 @@
+\begin{tabular}{lcc}
+\toprule
+Model & Hate & Fake \\
+\midrule
+Text only (threshold 0) & .778$\pm$.019 & .836$\pm$.021 \\
+Text score only, re-fitted stage & .777$\pm$.018 & .842$\pm$.020 \\
++ Emotion, ISEAR-1.5k detector & .775$\pm$.022 & .838$\pm$.021 \\
++ Shuffled emotion & .779$\pm$.019 & .841$\pm$.019 \\
++ Emotion, ISEAR-7.7k detector & .775$\pm$.020 & .836$\pm$.022 \\
++ NRC lexicon features & .776$\pm$.019 & .840$\pm$.019 \\
+\midrule
+Emotion only, ISEAR-1.5k & .568$\pm$.016 & .633$\pm$.034 \\
+Emotion only, NRC lexicon & .583$\pm$.031 & .625$\pm$.032 \\
+\bottomrule
+\end{tabular}

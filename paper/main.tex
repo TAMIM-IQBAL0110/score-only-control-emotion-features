@@ -1,0 +1,203 @@
+\IfFileExists{IEEEtran.cls}{\documentclass[conference]{IEEEtran}}{\documentclass[10pt,twocolumn]{article}\usepackage[letterpaper,top=0.75in,bottom=1in,left=0.625in,right=0.625in,columnsep=0.25in]{geometry}\usepackage{times}}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\usepackage{microtype}
+\usepackage[font=footnotesize,labelfont=bf]{caption}
+\makeatletter
+\@ifclassloaded{IEEEtran}{}{
+  \newenvironment{IEEEkeywords}{\small\bfseries\itshape\par\smallskip\noindent Index Terms---}{\par\medskip}
+  \newcommand{\IEEEauthorblockN}[1]{\large #1\\}
+  \newcommand{\IEEEauthorblockA}[1]{\small #1}
+  \renewcommand{\abstractname}{Abstract}
+  \renewenvironment{abstract}{\small\bfseries\par\noindent\textit{Abstract}---}{\par\medskip}
+  \renewcommand{\section}{\@startsection{section}{1}{\z@}{1.2ex plus .3ex}{0.8ex}{\centering\normalfont\small\scshape}}
+  \renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}{0.9ex plus .2ex}{0.4ex}{\normalfont\itshape\small}}
+  \renewcommand{\thesection}{\Roman{section}.}
+  \renewcommand{\thesubsection}{\Alph{subsection}.}
+}
+\makeatother
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}\setlength{\floatsep}{8pt plus 2pt minus 2pt}\setlength{\intextsep}{8pt plus 2pt minus 2pt}\setlength{\abovecaptionskip}{3pt}\setlength{\belowcaptionskip}{0pt}
+\input{numbers.tex}
+\newcommand{\tabsize}{\footnotesize}
+
+\title{Matched and Positive Controls for Stacked Comparisons: A Pilot Test of Weak, Out-of-Domain Emotion Features for Fake News and Hate Speech Detection}
+\author{\IEEEauthorblockN{\mbox{}}
+\IEEEauthorblockA{\mbox{}\\
+\mbox{}\\
+\mbox{}}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This note is a reminder of known practice: when a feature is added through a stacked second stage, compare it with a score-only control, not only with the thresholded base classifier, and report a positive control. We illustrate both on a case study of weak, frozen, out-of-domain emotion features added to English fake news and hate speech classifiers. The apparent fake-news gain over the thresholded baseline (\FakeDeltaText{} macro-F1, CI \FakeCIText) was not significant and was matched by the score-only control. For TF-IDF text models, none of \NExtAll{} comparisons with the control was significant, and equivalence within $\pm0.01$ macro-F1 holds in only \NTost{} of \NCmp{} comparisons. AUC and log-loss would detect only a large incremental synthetic linear signal (AUC 0.64); realistic effects are probably far smaller and are not excluded. Small gains from an emotion lexicon with dense text models on hate tasks are hypothesis-generating only. The emotion estimates were not validated on the target texts, so the study characterises only a weak, possibly noise-dominated feature, not emotion itself. All data are English.
+\end{abstract}
+
+\begin{IEEEkeywords}
+stacking, controls, emotion analysis, fake news detection, hate speech detection, negative results
+\end{IEEEkeywords}
+
+\section{Introduction}
+When a feature is added to a classifier through a second-stage (stacked, or late-fusion) model, the result can be compared with the original classifier thresholded at zero. The two then differ in more than the feature: the second stage also re-fits the intercept and scale of the decision score, so part of any gain can come from recalibration \cite{platt1999,niculescu2005}. Null results raise the opposite problem. A small, noisy feature can fail to help either because it is useless or because the design could not have detected it, and a test with a known effect (a positive control) is rarely reported \cite{dror2018}. This paper is a methodological note on both controls, aimed at stacked and late-fusion designs.
+
+Our case study is emotion in fake news and hate speech detection. Fake news and hate speech are often written to provoke a strong reaction: false stories spread farther and faster than true ones \cite{vosoughi2018}, and moral-emotional words raise the diffusion of political messages \cite{brady2017}. Detection research has followed this lead, reporting that emotional signals improve credibility assessment \cite{giachanou2021} and that emotion as an auxiliary task improves hate speech detection \cite{plaza2021}. Most of this work assumes an emotion signal that is aligned with the task or trained jointly with it. We test a weaker condition: a frozen emotion estimate from a small detector trained on a different kind of text (ISEAR), or from a lexicon, added to linear classifiers. That condition is relevant where in-domain emotion data are scarce, for example in low-resource languages \cite{rahman2025}, but we test only English, and English ISEAR is not a validated proxy for any other language.
+
+Our pilot began with what we call the \emph{naive comparison}: a stacked model with emotion features against a text baseline thresholded at zero. Our contributions are:
+\begin{enumerate}
+\item a matched score-only control, which shows that the naive fake-news gain is matched by re-fitting the decision threshold alone, and a positive control, including features correlated with the text score, that states how large an effect the pipeline can detect;
+\item the case-study null on six tasks and three metrics (ROC-AUC, log-loss, macro-F1) for TF-IDF stacks, with all 32 macro-F1 comparisons, corrected intervals and equivalence tests reported;
+\item an exploratory contrast with dense text models (static word vectors, a frozen transformer), where an emotion lexicon gives small gains on hate speech that a frequency-matched pseudo-lexicon does not;
+\item diagnostics of domain shift, redundancy with the text model and emotion profiles.
+\end{enumerate}
+\noindent\textbf{Scope.} We do not claim that emotion is useless for detection, that the results transfer to other languages, or that they hold for fine-tuned or jointly trained neural models or for validated, task-aligned emotion signals.
+
+\section{Related Work}
+\textbf{Related work.} Ghanem et al.\ analysed how emotional content differs across types of false information in social media and news \cite{ghanem2020}. Giachanou et al.\ fed emotional signals extracted from claims to an LSTM and reported better credibility assessment \cite{giachanou2021}, and Zhang et al.\ found that the relation between publisher and audience emotion differs between fake and real news \cite{zhang2021}. For hate speech, Plaza-del-Arco et al.\ trained one model jointly on hate detection, sentiment, emotion and target detection \cite{plaza2021}. Others use an emotion-aware shared encoder \cite{mnassri2023}, fine-grained emotion for implicit hate \cite{jafari2023}, emotion knowledge for cross-domain transfer \cite{hong2023} and joint target and emotion learning \cite{awal2021}. These use neural encoders and task-aligned or jointly trained emotion data; we test a cheaper setting, a frozen, small, out-of-domain estimate added to a linear classifier. In seven of these studies that we checked from their abstracts or full texts \cite{ghanem2020,farhoudinia2024,choudhry2022,plaza2021,hong2023,mnassri2023,awal2021}, emotion enters by joint training or input concatenation, and six compare with the same model trained without emotion (the seventh does not name its baselines in its abstract); none uses a frozen-score second stage. The thresholded-baseline confound therefore did not arise in them; it is specific to stacked or late-fusion designs, whose prevalence we did not survey.
+
+\section{Methodology}
+\subsection{Datasets}
+For emotion we used ISEAR \cite{scherer1994}, which has 7,666 short first-person descriptions labelled joy, fear, anger, sadness, disgust, shame or guilt. A class-balanced sample of 215 posts per class (1,505 posts) trains the small detector; the full set trains the larger one. For hate speech we used the tweets of Davidson et al.\ \cite{davidson2017} (24,783 tweets, 5.8\% hate), treating ``hate speech'' as positive and ``offensive'' and ``neither'' as negative, and sampled 750 tweets of each polarity (prevalence 50\%); the negatives are \NOff{} offensive and \NNei{} neither tweets. For fake news we used the 979 PolitiFact headlines (427 fake, 552 real) of FakeNewsNet \cite{shu2020}, after removing duplicates and titles shorter than ten characters. Four further tasks test whether the null depends on the data: all 1,430 hate tweets against 1,430 others; hate against 750 offensive-only tweets; hate against 750 neither tweets; and 1,500 GossipCop headlines (750 fake, 750 real; entertainment news) from FakeNewsNet. The hate and offensive classes were assigned by crowd workers and their boundary is ambiguous \cite{davidson2017}, so labels are noisy. Sample sizes are not power-based: PolitiFact is the whole pool, and the 1,500-tweet samples were fixed in the original pilot for balance and compute. The corrected CIs and the positive control quantify the precision obtained, and the all-hate run doubles the sample. Text was cleaned by removing URLs, user mentions, the token ``RT'' and HTML entities.
+
+\subsection{Emotion Inputs}
+\textbf{ISEAR detectors.} Each detector is a logistic regression ($C{=}10$) over word 1--2-gram and character 2--5-gram TF-IDF features. The small detector uses the 1,505-post sample (a subset of the full set) and the large one all 7,666 posts. Each was evaluated on a stratified 80/20 split, then refit on all of its data and applied to every tweet and headline to obtain seven emotion probabilities per text. ISEAR is not part of the task data, so no task test data reach the detectors.
+
+\textbf{Emotion lexicon.} As a source independent of ISEAR, we used the NRC word--emotion associations \cite{mohammad2013} in the form distributed with the NRCLex Python package (6,468 words, a subset of the full lexicon). Each text is represented by the share of its tokens associated with each of ten categories (eight emotions, positive and negative).
+
+\subsection{Classifiers and Controls}
+The baseline is a logistic regression ($C{=}3$) over word 1--2-gram and character 2--5-gram TF-IDF features, thresholded at zero; its probabilities are the logistic transform of its score. The emotion model is a second-stage logistic regression ($C{=}1$) over the baseline's decision score and the emotion features. Inside each outer training fold, the vectoriser and the text classifier are fitted on that fold only. The training scores for the second stage are out-of-fold scores from an inner stratified 5-fold split, and the held-out fold is scored by the classifier fitted on the whole training part. IDF weights are computed on the outer training fold, which is label-free and does not touch the outer test fold. Hyperparameters are fixed constants with no tuning loop. As pretrained text models, a logistic regression on mean 300-dimensional static word vectors (spaCy \texttt{en\_core\_web\_md}), or on mean-pooled last-layer states of a frozen RoBERTa-base encoder (spaCy \texttt{en\_core\_web\_trf}, 768 dimensions, no fine-tuning; $C{=}0.1$ fixed in advance), replaces or joins the TF-IDF model in the stack.
+
+
+We use three controls: (i) a \emph{score-only} second stage with the same learner and no emotion input, which separates the effect of re-fitting the threshold from the effect of emotion (the usual requirement that a stacked model \cite{wolpert1992} be compared with a recalibrated base learner \cite{platt1999,niculescu2005,guo2017}); (ii) the same second stage with emotion rows shuffled within the training and test parts; (iii) a classifier on the emotion features alone. Robustness checks vary the emotion input (ISEAR-1.5k, ISEAR-7.7k, NRC, ISEAR-1.5k plus NRC) and the second stage: raw features with $C{=}1$ (the naive comparison), standardised features with $C{=}1$ and $C{=}10$ (the raw probabilities have a standard deviation of about 0.1, so $C{=}1$ may shrink them too much), and a depth-3 gradient-boosting model. To check the stacking mismatch (the second stage is trained on out-of-fold scores but applied to scores of a model fitted on more data), we also apply it to the mean score of the five inner-fold models.
+
+\subsection{Evaluation and Inference}
+We report ROC-AUC, log-loss and macro-F1 over $5{\times}5$ repeated stratified cross-validation ($J{=}25$ estimates; identical folds for all models). Paired differences across the 25 estimates are not independent, because training sets overlap. We therefore use the Nadeau--Bengio corrected resampled $t$-test \cite{nadeau2003}, which inflates the variance by $1/J + n_{\mathrm{test}}/n_{\mathrm{train}}$ (here 0.29), as an approximation for repeated $k$-fold \cite{bouckaert2004}. The uncorrected Wilcoxon test is known to be anti-conservative \cite{dietterich1998,demsar2006}. We report the mean difference with a corrected 95\% CI, and test equivalence with two one-sided tests (TOST) \cite{schuirmann1987,lakens2017} against a margin of $\pm0.01$ macro-F1, which we treat as the smallest difference of practical interest. This margin is a judgement; Section~IV-B gives other margins. TOST at level .05 is equivalent to the 90\% interval lying inside the margin; the intervals we report are 95\%, and $p_{\mathrm{eq}}$ is the larger one-sided $p$-value.
+
+\textbf{Status of the analyses.} The matched control, the margin, the lexicon input, the extra tasks, metrics and dense-model stacks, and the diagnostics were added after the naive comparison was seen, so every analysis reported here is exploratory. For orientation, we apply Holm correction \cite{holm1979} to the six comparisons of the three emotion inputs (ISEAR-1.5k, ISEAR-7.7k, NRC) against the score-only control on the two main tasks. For the dense-model stacks (Section~IV-D) we apply Holm correction over a 48-comparison family that we defined after seeing the results. All other comparisons are uncorrected. The low-data experiment trains on 5\%, 10\%, 20\% and 50\% of a 70\% training split and tests on the other 30\%, with 20 random splits per setting and the same corrected test ($n_{\mathrm{test}}/n_{\mathrm{train}}$ from 0.86 to 8.6). Models were built with scikit-learn \cite{pedregosa2011}.
+
+\subsection{Positive Control}
+A null is informative only if the design could have seen an effect. We therefore add to the second stage a synthetic block of seven features with the standard deviation of the real emotion probabilities (0.1), one of which separates the classes by Cohen's $d$ (AUC $=\Phi(d/\sqrt{2})$) and six of which are noise. In the simplest version the block is independent of the text given the label. In the harder version the informative feature also carries a share $r$ of an out-of-fold text score (r = 0.5 or 0.8), so it is partly redundant with the text classifier, while $d$ still sets its incremental separation. The block is fixed across folds like a real feature. For each setting we use 20 random draws, the same folds, control and corrected test; detection means a significantly positive difference. $d{=}0$ gives the false-positive rate. We report detection by macro-F1, AUC and log-loss.
+
+\subsection{Diagnostics}
+\textbf{Domain shift.} We compute the mean top-class probability and entropy of the ISEAR-1.5k detector on ISEAR posts it never saw, on tweets and on headlines. The unseen set holds 6,071 posts: the 6,161 posts outside the 1,505-post sample, minus 90 whose text is identical to a sampled post (ISEAR contains 164 duplicate rows).
+
+\textbf{Redundancy.} We remove from the text classifier's input every word that the NRC lexicon links to one of the eight emotions, keep the emotion features computed from the original text, and compare with removing frequency-matched other words (each emotion word type is paired with a non-emotion type of similar corpus frequency, so the token share removed is equal). If the emotion features carry information that the text model gets from emotion words, giving them back should help more after masking. This test uses a standardised second stage with $C{=}1$.
+
+\textbf{Profiles.} We compute class differences in each predicted emotion probability as the AUC (0.5 means no difference), with Mann--Whitney tests \cite{mann1947} and Holm correction over the seven emotions per task.
+
+\section{Results}
+\subsection{Emotion Detectors and Domain Shift}
+On 301 held-out ISEAR posts the small detector reached 0.515 accuracy and 0.515 macro-F1 (balanced classes), against chance of about 0.14; per-class F1 ranged from 0.42 (anger) to 0.65 (fear). On the \HeldN{} ISEAR posts it never saw, accuracy was \HeldAcc{}. The large detector reached 0.601 macro-F1 on a 1,534-post test split. The detector is much less confident on the task texts: mean top-class probability falls from \ConfISEAR{} on ISEAR to \ConfTweet{} on tweets and \ConfHead{} on headlines, and mean entropy rises from \EntISEAR{} to \EntTweet{} and \EntHead{} (maximum 1.95). Length may play a part (21.7 tokens on ISEAR, 9.7--12.7 on tweets and headlines). These figures are consistent with noisy transfer, not proof of it.
+
+\subsection{Does Emotion Help?}
+Table~\ref{tab:tasks} gives full-data results on the six tasks and Table~\ref{tab:diff} all 32 macro-F1 comparisons on the two main tasks.
+
+\textbf{Naive comparison and control.} Against the thresholded baseline, the naive comparison gives \HateDeltaText{} macro-F1 for hate speech (CI \HateCIText) and \FakeDeltaText{} for PolitiFact (CI \FakeCIText). Against the matched control the fake-news reading changes. A score-only second stage with no emotion input is itself \FakeRecal{} above the thresholded baseline in macro-F1 (not significant), so the naive difference is matched by re-fitting the threshold alone. Recalibration also lowers the Brier score on PolitiFact (by \RecalBrierFake{}, $p{=}$\RecalBrierFakeP{}) and the log-loss on hate-versus-neither (by \RecalLLNei{}, $p{=}$\RecalLLNeiP{}), so it matters for probabilities too. Adding emotion lowers macro-F1 by \FakeDeltaScore{} relative to the control on PolitiFact (CI \FakeCIScore, corrected $p{=}$\FakePScore{}) and by \HateDeltaScore{} on hate speech (CI \HateCIScore, $p{=}$\HatePScore{}).
+
+\begin{table*}[t]
+\centering\caption{Full-data results on six tasks (TF-IDF text model). $\Delta$LL is the \emph{reduction} in log-loss (positive is better). Left: score-only control minus thresholded text baseline. Right: ISEAR-1.5k emotion model minus score-only control (raw second stage, $C{=}1$), corrected 95\% CI. Other emotion inputs and second stages are in the supplementary archive.}\label{tab:tasks}
+\tabsize\setlength{\tabcolsep}{4pt}\input{tab_tasks.tex}
+\end{table*}
+
+\begin{table*}[t]
+\centering\caption{All 32 macro-F1 comparisons on the two main tasks: change from adding emotion relative to the score-only control, mean $\pm$ half-width of the corrected 95\% CI. $^{\dagger}$: equivalent within $\pm0.01$ (TOST $p<.05$). No comparison is significant (smallest corrected $p=$\,\GridMinP{}). Per-comparison $p$-values are in the supplementary archive.}\label{tab:diff}
+\tabsize\setlength{\tabcolsep}{5pt}\input{tab_diff.tex}
+\end{table*}
+
+\textbf{All variants.} Across the \NExt{} emotion-versus-control comparisons per metric (six tasks, two second stages, four emotion inputs), none of the \NExtAll{} AUC, log-loss and macro-F1 differences is significant (corrected $p<.05$). AUC never changes by more than \MaxAbsAUC{} (CI half-widths up to \MaxHwAUC{}), log-loss by more than \MaxAbsLL{} (half-widths up to \MaxHwLL{}),. On the two main tasks all \NCmp{} macro-F1 means (four inputs, four second stages) are at or below zero, between \MinMean{} and \MaxMean{}, and the six Holm-corrected $p$-values are 1.00. These comparisons share folds, data and control, so they are one consistent null, not independent confirmations; the four inputs rest on two sources (ISEAR and NRC).
+
+\textbf{Why the sign?} A mean at or below zero is what extra uninformative features predict. In the positive control, seven noise features alone change macro-F1 by \NoiseHate{} (hate) and \NoiseFake{} (PolitiFact), the same sign and similar size as real emotion.
+
+\textbf{Precision and checks.} Equivalence within $\pm0.01$ holds in only \NTost{} of the \NCmp{} main-task comparisons (Table~\ref{tab:diff}), in \NTostB{} at $\pm0.015$ and in \NTostC{} at $\pm0.02$. The uncorrected Wilcoxon test would flag 9 of the 32 comparisons, all negative and 8 on PolitiFact; these do not survive correction. The null is stable under cross-fitting the second stage (macro-F1 \HateXfitF{} hate, \FakeXfitF{} PolitiFact; AUC and log-loss changes at most \XfitMaxAUC{} and \XfitMaxLL{}) and under removing the 87 ISEAR placeholder rows (macro-F1 differences move by at most \CleanMaxChange{}).
+
+\subsection{What the Pipeline Can Detect}
+Table~\ref{tab:pos} gives the positive control. With no feature, false positives were at most \PosFalse\% of draws. An independent synthetic feature of AUC 0.64 raised macro-F1 by only \GainMidHate{} (hate) and \GainMidFake{} (PolitiFact). It was detected by macro-F1 in \PdetHateF\% and \PdetFakeF\% of draws, by AUC in \PdetHateA\% and \PdetFakeA\%, and by log-loss in \PdetHateL\% and \PdetFakeL\%. Macro-F1 reaches 80\% detection only at feature AUC \MdeHateF{} (hate) and \MdeFakeF{} (PolitiFact); AUC and log-loss reach it at \MdeHateA{} (hate), and at \MdeFakeA{} and \MdeFakeL{} respectively (PolitiFact). Making the feature correlated with the text score does not hide its incremental part: at $r{=}0.8$ (marginal AUC \CorAucHate{}--\CorAucFake{}) the same incremental AUC of 0.64 is detected by AUC in \PdetCorHateA\% (hate) and \PdetCorFakeA\% (PolitiFact) of draws and by log-loss in \PdetCorHateL\% and \PdetCorFakeL\%.
+
+The thresholded macro-F1 nulls of the original pilot are therefore weakly informative: they exclude only large gains. The AUC and log-loss nulls exclude only incremental signals of about AUC 0.64 or more, whether or not they are correlated with the text score. That is a large effect: the dense-model gains below are about 0.01 AUC, so realistic effects of weak emotion features probably lie far below what these tests can detect, and the nulls say little about them. A feature whose information lies entirely inside the text score has no incremental part, so the lack of effect of real emotion points to redundancy or a noisy estimate, not a blind test. Smaller effects (AUC gains below about 0.003) are not excluded. The control is a synthetic linear signal; it shows sensitivity to that kind of signal, not what a real emotion signal would do.
+
+\begin{table}[t]
+\centering\caption{Positive control. $r$: correlation of the synthetic feature with the text score; AUC: AUC of its incremental, label-dependent part; $\Delta$F1: mean macro-F1 gain; F1, AUC, LL: detection rate (\%) by each metric over 20 draws. The first row ($d{=}0$) gives false-positive rates.}\label{tab:pos}
+\scriptsize\setlength{\tabcolsep}{2.4pt}\input{tab_pos.tex}
+\end{table}
+
+\subsection{Pretrained Text Models}
+We repeated the comparison with two dense text models: static word vectors (AUC \EmbAucLo{}--\EmbAucHi{}) and a frozen RoBERTa encoder (AUC \TrfAucLo{}--\TrfAucHi{}), both below TF-IDF on most tasks. Each was used alone and together with the TF-IDF score, with its own score-only control (Table~\ref{tab:emb}). When the TF-IDF score is in the stack, emotion does nothing: none of the \BothN{} comparisons is significant and AUC changes by at most \BothMaxAUC{}. When the text model is dense only, emotion tends to help: in the exploratory family of \DenseN{} comparisons (two models, six tasks, ISEAR-1.5k and NRC, AUC and log-loss; raw second stage) \DenseImp{} point toward improvement and \DenseRaw{} are nominally significant. Only \DenseHolm{} survive Holm correction over the family, all with the frozen transformer and the NRC lexicon on two hate tasks: hate\_all AUC \HolmAucAll{} (adjusted $p{=}$\HolmAucAllP{}), hate\_off AUC \HolmAucOff{} ($p{=}$\HolmAucOffP{}) and hate\_off log-loss reduction \HolmLLOff{} ($p{=}$\HolmLLOffP{}). The largest nominal gain, hate AUC \NomAucHate{}, does not survive ($p{=}$\NomAucHateP{}). These results are hypothesis-generating: the family was defined after the results and the comparisons are dependent. As a control, we replaced the lexicon by frequency-matched pseudo-lexicons (each lexicon word paired with a non-lexicon word of similar corpus frequency and the same categories; about \PseudoShare\% of tokens, five draws). They change AUC by at most \PseudoMaxAUC{}, so the gain is not a generic effect of extra word-share features. The real lexicon beats its pseudo version on AUC by \PseudoAucHate{}, \PseudoAucHateAll{} and \PseudoAucHateOff{} on hate, hate\_all and hate\_off (unadjusted $p{=}$\PseudoAucHateP{}, \PseudoAucHateAllP{}, \PseudoAucHateOffP{}), but over the family of \PseudoN{} only \PseudoHolm{} comparisons survive Holm: hate\_all AUC (adjusted $p{=}$\PseudoHolmAucAll{}) and hate\_off log-loss ($p{=}$\PseudoHolmLLOff{}); hate\_off AUC ($p{=}$\PseudoHolmAucOff{}) and hate AUC ($p{=}$\PseudoHolmAucHate{}) do not. This shows lexicon-specific information, not that it is emotion: NRC's anger, disgust and negative categories overlap with abusive vocabulary. It fits redundancy: dense vectors hold less lexical information than TF-IDF n-grams, so a lexicon adds to them but not to TF-IDF. The transformer is a frozen linear probe; a fine-tuned one was not tested.
+
+\begin{table*}[t]
+\centering\caption{Dense text-model stacks, emotion minus score-only control (raw second stage, $C{=}1$). $\Delta$LL: log-loss reduction (positive is better). $^{*}$: uncorrected $p<.05$; $^{\dagger}$: Holm-adjusted $p<.05$ over the 48-comparison exploratory family. ``AUC'': AUC of the dense text model alone.}\label{tab:emb}
+\tabsize\setlength{\tabcolsep}{3.5pt}\input{tab_emb.tex}
+\end{table*}
+
+\subsection{Limited Training Data}
+The low-data experiment (archive) repeats the comparison with the control. The naive PolitiFact gains at 68, 137 and 342 training headlines are matched by the score-only model without emotion (\FakeLowBRecal{}, \FakeLowCRecal{} and \FakeLowDRecal{} macro-F1). Relative to the control, emotion adds at most \LowMaxEmo{} at any size on either task (corrected $p\ge$\,\LowMinP{}), and hate speech shows no gain at any size. Power is low (minimum detectable effect \MdeSmallLo{}--\MdeSmallHi{} macro-F1 at 34--52 training examples, about \MdeBig{} at 342--525), so this shows only that the naive gain is not evidence for emotion.
+
+
+\subsection{Is Emotion Redundant with the Text Model?}
+Masking emotion-lexicon words (about \HateMaskRate\% of tokens) cost \HateMaskEmo{} macro-F1 on hate speech, against \HateMaskRand{} for as many frequency-matched random words; the paired difference is \HateMaskDiff{} ($p{=}$\HateMaskDiffP{}), and on PolitiFact it is \FakeMaskDiff{} ($p{=}$\FakeMaskDiffP{}). The test gives no support for redundancy.
+
+\subsection{Emotion Profiles}
+Predicted emotions differ by class, but the effects are small: AUCs lie between 0.46 and 0.59 for hate and 0.35 and 0.58 for PolitiFact (Holm-adjusted $p<.05$ for most). Fake headlines score lower on joy (0.35) and higher on sadness (0.58); hate tweets score higher on disgust (0.59) and lower on anger, because the negative class is 82\% offensive tweets (anger: \AngerOff{} offensive, \AngerHate{} hate, \AngerNei{} neither). A signal that differs by class yet adds nothing fits either redundancy or a noisy estimate; this pilot cannot separate the two.
+
+\section{Discussion}
+\textbf{What the results support.} For TF-IDF-based linear classifiers, a frozen emotion estimate from a small out-of-domain detector, or from a lexicon, gave no detectable improvement on six tasks and three metrics. Only an incremental synthetic linear signal of about AUC 0.64 or more would have been detected by AUC and log-loss; realistic effects are probably far smaller and are not excluded. The contribution is modest: a reminder of known practice in stacking and calibration \cite{wolpert1992,platt1999,niculescu2005}, not a new method. Include a score-only control, and report a positive control, whenever a stacked or late-fusion model is compared with a thresholded one.
+
+\textbf{What the results do not support.} First, the null is incomplete: equivalence within one macro-F1 point holds in only \NTost{} of \NCmp{} comparisons, and AUC gains below about 0.003 cannot be ruled out. Second, the pilot cannot separate ``emotion does not help'' from ``this estimate is too weak to help''. The emotion estimates were not validated on tweets or headlines, because no annotated emotion labels exist for these texts and we did not create them, and ISEAR's categories (such as shame and guilt) fit news and tweets poorly. The positive control shows sensitivity to a large synthetic linear signal, not to a real emotion signal, so the study characterises only a weak, possibly noise-dominated feature. Validating the estimate on an annotated sample, or using a stronger in-domain source, is the most important next step. Third, the null does not extend to every text model: with dense text representations the lexicon gave small gains on hate tasks, which are hypothesis-generating. Whether a fine-tuned transformer, or jointly trained emotion models \cite{giachanou2021,plaza2021,mnassri2023,jafari2023,hong2023}, would absorb or exploit such cues is untested.
+
+\textbf{Limitations.}
+\begin{itemize}
+\item \emph{Data.} Each task is a single random sample of English texts, so sampling variability is not in the CIs, and nothing here shows transfer to other languages.
+\item \emph{Labels.} The Davidson labels are noisy at the hate/offensive boundary, and the high PolitiFact text-only F1 (0.836) may reflect source or period cues.
+\item \emph{Models.} The models are linear, on TF-IDF, frozen static vectors or frozen transformer states. We did not fine-tune a transformer or test a jointly trained model \cite{plaza2021,mnassri2023}.
+\item \emph{Analysis.} All analyses are exploratory (Section~III-D). Versions and seeds are listed in the archive. Code and result files are provided to reviewers in the supplementary archive and will be released publicly with the final version.
+\end{itemize}
+
+\textbf{Ethics.} Hate speech data contain offensive language. We used public datasets only and report aggregate statistics. Detectors can misclassify dialects and minority groups, so any deployment needs error analysis by group.
+
+\section{Future Work}
+A natural follow-up is a low-resource language such as Bangla, using the hate and emotion corpus of \cite{rahman2025}, BD-SHS \cite{romim2022}, HS-BAN \cite{romim2021} and BanFakeNews \cite{hossain2020}, a multilingual transformer, an annotated sample to validate the emotion estimate in the target domain, and the controls used here.
+
+\section{Conclusion}
+As a methodological note, the case study shows two controls that a stacked or late-fusion comparison needs. The apparent fake-news gain over the thresholded baseline was not significant and was matched by a score-only control, and a positive control shows that AUC and log-loss, but not thresholded macro-F1, would detect only a large incremental synthetic linear signal (AUC about 0.64). In the case study, a small emotion detector trained on out-of-domain data, and an emotion lexicon, gave no detectable improvement to TF-IDF-based linear classifiers on six tasks, although equivalence within one point is shown in only \NTost{} of \NCmp{} main-task comparisons and realistic effects are probably below what the tests can detect. With dense text models, the lexicon gave small gains on hate-speech tasks beyond a frequency-matched pseudo-lexicon (\DenseHolm{} of \DenseN{} comparisons survive Holm correction), which is hypothesis-generating only. Because the emotion estimates were not validated on the target texts, the study characterises only a weak, possibly noise-dominated feature in English, not emotion as a signal. Future work should test validated, task-aligned emotion signals, fine-tuned models and other languages.
+
+{\footnotesize\begin{thebibliography}{99}\setlength{\itemsep}{0pt}\setlength{\parsep}{0pt}\setlength{\topsep}{0pt}
+\bibitem{vosoughi2018} S. Vosoughi, D. Roy, and S. Aral, ``The spread of true and false news online,'' \emph{Science}, vol. 359, no. 6380, pp. 1146--1151, 2018.
+\bibitem{brady2017} W. J. Brady, J. A. Wills, J. T. Jost, J. A. Tucker, and J. J. Van Bavel, ``Emotion shapes the diffusion of moralized content in social networks,'' \emph{Proc. Natl. Acad. Sci. USA}, vol. 114, no. 28, pp. 7313--7318, 2017.
+\bibitem{giachanou2021} A. Giachanou, P. Rosso, and F. Crestani, ``The impact of emotional signals on credibility assessment,'' \emph{J. Assoc. Inf. Sci. Technol.}, vol. 72, no. 9, pp. 1117--1132, 2021.
+\bibitem{plaza2021} F. M. Plaza-del-Arco, S. Halat, S. Pad\'o, and R. Klinger, ``Multi-task learning with sentiment, emotion, and target detection to recognize hate speech and offensive language,'' in \emph{Working Notes of FIRE 2021}, CEUR-WS, 2021, pp. 297--318, arXiv:2109.10255.
+\bibitem{rahman2025} M. M. Rahman and K. M. A. Hasan, ``Hate speech driven emotion recognition dataset for Bangla text,'' Mendeley Data, v1, 2025, doi: 10.17632/2py5gb6xh7.1.
+\bibitem{ghanem2020} B. Ghanem, P. Rosso, and F. Rangel, ``An emotional analysis of false information in social media and news articles,'' \emph{ACM Trans. Internet Technol.}, vol. 20, no. 2, pp. 1--18, 2020, doi: 10.1145/3381750.
+\bibitem{zhang2021} X. Zhang, J. Cao, X. Li, Q. Sheng, L. Zhong, and K. Shu, ``Mining dual emotion for fake news detection,'' in \emph{Proc. Web Conf. (WWW)}, Ljubljana, Slovenia, 2021, doi: 10.1145/3442381.3450004.
+\bibitem{mnassri2023} K. Mnassri, P. Rajapaksha, R. Farahbakhsh, and N. Crespi, ``Hate speech and offensive language detection using an emotion-aware shared encoder,'' in \emph{Proc. IEEE Int. Conf. Commun. (ICC)}, 2023, pp. 2852--2857, doi: 10.1109/ICC45041.2023.10279690.
+\bibitem{jafari2023} A. R. Jafari, G. Li, P. Rajapaksha, R. Farahbakhsh, and N. Crespi, ``Fine-grained emotions influence on implicit hate speech detection,'' \emph{IEEE Access}, vol. 11, pp. 105330--105343, 2023, doi: 10.1109/ACCESS.2023.3318863.
+\bibitem{hong2023} S. Y. Hong and S. Gauch, ``Improving cross-domain hate speech generalizability with emotion knowledge,'' in \emph{Proc. 37th Pacific Asia Conf. Lang., Inf. Comput. (PACLIC)}, 2023, pp. 282--292.
+\bibitem{awal2021} M. R. Awal, R. Cao, R. K.-W. Lee, and S. Mitrovi\'c, ``AngryBERT: Joint learning target and emotion for hate speech detection,'' arXiv preprint arXiv:2103.11800, 2021.
+\bibitem{romim2022} N. Romim \emph{et al.}, ``BD-SHS: A benchmark dataset for learning to detect online Bangla hate speech in different social contexts,'' arXiv preprint arXiv:2206.00372, 2022.
+\bibitem{romim2021} N. Romim and M. Ahmed, ``HS-BAN: A benchmark dataset of social media comments for hate speech detection in Bangla,'' arXiv preprint arXiv:2112.01902, 2021.
+\bibitem{hossain2020} M. Z. Hossain, M. A. Rahman, M. S. Islam, and S. Kar, ``BanFakeNews: A dataset for detecting fake news in Bangla,'' in \emph{Proc. 12th Lang. Resour. Eval. Conf. (LREC)}, Marseille, France, 2020, pp. 2862--2871.
+\bibitem{scherer1994} K. R. Scherer and H. G. Wallbott, ``Evidence for universality and cultural variation of differential emotion response patterning,'' \emph{J. Pers. Soc. Psychol.}, vol. 66, no. 2, pp. 310--328, 1994.
+\bibitem{davidson2017} T. Davidson, D. Warmsley, M. Macy, and I. Weber, ``Automated hate speech detection and the problem of offensive language,'' in \emph{Proc. ICWSM}, vol. 11, no. 1, 2017, pp. 512--515.
+\bibitem{shu2020} K. Shu, D. Mahudeswaran, S. Wang, D. Lee, and H. Liu, ``FakeNewsNet: A data repository with news content, social context and spatiotemporal information for studying fake news on social media,'' \emph{Big Data}, vol. 8, no. 3, pp. 171--188, 2020.
+\bibitem{mohammad2013} S. M. Mohammad and P. D. Turney, ``Crowdsourcing a word--emotion association lexicon,'' \emph{Comput. Intell.}, vol. 29, no. 3, pp. 436--465, 2013.
+\bibitem{nadeau2003} C. Nadeau and Y. Bengio, ``Inference for the generalization error,'' \emph{Mach. Learn.}, vol. 52, no. 3, pp. 239--281, 2003.
+\bibitem{bouckaert2004} R. R. Bouckaert and E. Frank, ``Evaluating the replicability of significance tests for comparing learning algorithms,'' in \emph{Proc. PAKDD}, 2004, pp. 3--12.
+\bibitem{dietterich1998} T. G. Dietterich, ``Approximate statistical tests for comparing supervised classification learning algorithms,'' \emph{Neural Comput.}, vol. 10, no. 7, pp. 1895--1923, 1998.
+\bibitem{demsar2006} J. Dem\v{s}ar, ``Statistical comparisons of classifiers over multiple data sets,'' \emph{J. Mach. Learn. Res.}, vol. 7, pp. 1--30, 2006.
+\bibitem{schuirmann1987} D. J. Schuirmann, ``A comparison of the two one-sided tests procedure and the power approach for assessing the equivalence of average bioavailability,'' \emph{J. Pharmacokinet. Biopharm.}, vol. 15, no. 6, pp. 657--680, 1987.
+\bibitem{lakens2017} D. Lakens, ``Equivalence tests: A practical primer for $t$ tests, correlations, and meta-analyses,'' \emph{Soc. Psychol. Personal. Sci.}, vol. 8, no. 4, pp. 355--362, 2017.
+\bibitem{holm1979} S. Holm, ``A simple sequentially rejective multiple test procedure,'' \emph{Scand. J. Statist.}, vol. 6, no. 2, pp. 65--70, 1979.
+\bibitem{pedregosa2011} F. Pedregosa \emph{et al.}, ``Scikit-learn: Machine learning in Python,'' \emph{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{farhoudinia2024} B. Farhoudinia, S. Ozturkcan, and N. Kasap, ``Emotions unveiled: Detecting COVID-19 fake news on social media,'' \emph{Humanit. Soc. Sci. Commun.}, vol. 11, 2024, doi: 10.1057/s41599-024-03083-5.
+\bibitem{choudhry2022} A. Choudhry, I. Khatri, M. Jain, and D. K. Vishwakarma, ``An emotion-aware multi-task approach to fake news and rumour detection using transfer learning,'' arXiv preprint arXiv:2211.12374, 2022.
+\bibitem{guo2017} C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, ``On calibration of modern neural networks,'' in \emph{Proc. ICML}, 2017, pp. 1321--1330.
+\bibitem{dror2018} R. Dror, G. Baumer, S. Shlomov, and R. Reichart, ``The hitchhiker's guide to testing statistical significance in natural language processing,'' in \emph{Proc. ACL}, 2018, pp. 1383--1392.
+\bibitem{wolpert1992} D. H. Wolpert, ``Stacked generalization,'' \emph{Neural Netw.}, vol. 5, no. 2, pp. 241--259, 1992.
+\bibitem{platt1999} J. C. Platt, ``Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods,'' in \emph{Advances in Large Margin Classifiers}, MIT Press, 1999, pp. 61--74.
+\bibitem{niculescu2005} A. Niculescu-Mizil and R. Caruana, ``Predicting good probabilities with supervised learning,'' in \emph{Proc. ICML}, 2005, pp. 625--632.
+\bibitem{mann1947} H. B. Mann and D. R. Whitney, ``On a test of whether one of two random variables is stochastically larger than the other,'' \emph{Ann. Math. Statist.}, vol. 18, no. 1, pp. 50--60, 1947.
+\end{thebibliography}}
+\end{document}

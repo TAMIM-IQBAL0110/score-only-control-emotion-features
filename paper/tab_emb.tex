@@ -1,0 +1,17 @@
+\begin{tabular}{lccccccccccc}
+\toprule
+ & \multicolumn{5}{c}{Static word vectors} & \multicolumn{5}{c}{Frozen transformer (RoBERTa)} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-11}
+ & & \multicolumn{2}{c}{$\Delta$AUC} & \multicolumn{2}{c}{$\Delta$LL} & & \multicolumn{2}{c}{$\Delta$AUC} & \multicolumn{2}{c}{$\Delta$LL} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){8-9}\cmidrule(lr){10-11}
+Task & AUC & ISEAR & NRC & ISEAR & NRC & AUC & ISEAR & NRC & ISEAR & NRC \\
+\midrule
+Hate vs.\ other (main) & .784 & +0.001 & +0.003 & +0.005$^{*}$ & +0.003 & .749 & +0.004 & +0.011$^{*}$ & +0.005$^{*}$ & +0.008$^{*}$ \\
+Hate vs.\ other, all hate & .804 & $-$0.001 & +0.002 & +0.001 & +0.002 & .760 & +0.001 & +0.008$^{\dagger}$ & +0.002 & +0.006$^{*}$ \\
+Hate vs.\ offensive & .804 & +0.002 & +0.002 & +0.003 & +0.005$^{*}$ & .793 & +0.003 & +0.010$^{\dagger}$ & +0.005 & +0.010$^{\dagger}$ \\
+Hate vs.\ neither & .895 & +0.001 & +0.001 & +0.003 & +0.002 & .896 & $-$0.001 & +0.002 & $-$0.001 & +0.003 \\
+\midrule
+PolitiFact (main) & .836 & +0.008$^{*}$ & +0.006$^{*}$ & +0.012$^{*}$ & +0.008$^{*}$ & .890 & +0.003$^{*}$ & +0.002 & +0.006$^{*}$ & +0.003 \\
+GossipCop & .726 & $-$0.003 & +0.002 & +0.001 & +0.002 & .775 & $-$0.001 & +0.001 & $-$0.001 & +0.001 \\
+\bottomrule
+\end{tabular}
